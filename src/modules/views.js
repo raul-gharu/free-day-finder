@@ -11,8 +11,6 @@ import { worksOn, isFree, summarise, findFreeDates } from './schedule.js';
 import { PRESETS } from './presets.js';
 import { esc } from './people.js';
 
-const DOW_MON = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
 function chips(arr, attr) {
   return DOW_ORDER.map(
     (i) =>
@@ -29,38 +27,13 @@ function rotChips(arr, wi) {
 
 function renderPresets() {
   return (
-    '<div class="weekblock"><div class="wlabel">Quick-apply a standard shift pattern</div><p class="preset-hint">Pick a common rota, then fine-tune the days or anchor date below.</p><div class="preset-grid">' +
+    '<div class="weekblock"><div class="wlabel">Start from a common rota</div><p class="preset-hint">Tap one to set it up in one go, then fine-tune the days or start date below.</p><div class="preset-grid">' +
     PRESETS.map(
       (x) =>
         `<button class="preset-card" data-preset="${x.id}"><span class="pcat">${x.cat}</span><span class="pt">${x.t}</span><span class="pd">${x.d}</span></button>`,
     ).join('') +
     '</div></div>'
   );
-}
-
-function renderConstrainedUI(p) {
-  const forbidChips = DOW_MON.map((name, i) => {
-    const active = (p.cForbidStart || []).includes(i);
-    return `<button class="day-chip ${active ? 'on' : ''}" data-cfd="${i}" title="Toggle forbidden off-start: ${name}">${name}<span class="chip-state">${active ? 'Forbidden' : 'Allowed'}</span></button>`;
-  }).join('');
-
-  return `
-    <div class="field">
-      <label>Constrained rolling block</label>
-      <div class="row">
-        <div><span class="minilabel">Min days ON (working)</span><input type="number" min="1" max="60" data-cminwork value="${p.cMinWork}"></div>
-        <div><span class="minilabel">Days OFF per break</span><input type="number" min="1" max="14" data-cofflen value="${p.cOffLen}"></div>
-        <div><span class="minilabel">First day off</span><input type="date" data-cfirstoff value="${p.cFirstOff}"></div>
-      </div>
-      <small>Working run is at least ${p.cMinWork} days. If the next off block would start on a forbidden day, the start shifts forward (making that working run longer).</small>
-    </div>
-    <div class="weekblock">
-      <div class="wlabel">Forbidden off-start days
-        <span class="quick" style="font-weight:400;font-size:.78rem;color:var(--color-text-muted);"> — off blocks may never begin on these days</span>
-      </div>
-      <div class="daysrow">${forbidChips}</div>
-    </div>
-  `;
 }
 
 // ---------------------------------------------------------------------------
@@ -139,11 +112,9 @@ export function renderSchedule(state) {
           `<div class="weekblock"><div class="wlabel">Week ${wi + 1}<span class="quick"><button data-rwd="${wi}">Mon–Fri</button><button data-rnone="${wi}">Clear</button>${p.weeks.length > 2 ? `<button data-rdel="${wi}">Remove</button>` : ''}</span></div><div class="daysrow">${rotChips(wk, wi)}</div></div>`,
       )
       .join('');
-    body += `<div class="field"><div class="row"><button class="btn btn-ghost" data-addweek>+ Add another week</button><div><span class="minilabel">Rota started week of</span><input type="date" data-rotanchor value="${p.rotAnchor}"></div></div><small>The pattern repeats every ${p.weeks.length} weeks from this date.</small></div>`;
-  } else if (p.mode === 'constrained') {
-    body = renderConstrainedUI(p);
+    body += `<div class="field"><div class="row"><button class="btn btn-ghost" data-addweek>+ Add another week</button><div><span class="minilabel">Pattern started the week of</span><input type="date" data-rotanchor value="${p.rotAnchor}"></div></div><small>Pick the date your pattern starts. It then repeats every ${p.weeks.length} weeks.</small></div>`;
   } else {
-    body = `<div class="field"><label>Rolling block pattern</label><div class="row"><div><span class="minilabel">Days ON (working)</span><input type="number" min="1" max="30" data-on value="${p.onDays}"></div><div><span class="minilabel">Days OFF</span><input type="number" min="1" max="30" data-off value="${p.offDays}"></div><div><span class="minilabel">First working day</span><input type="date" data-blockanchor value="${p.blockAnchor}"></div></div><small>Repeats every ${p.onDays + p.offDays} days, ignoring weekdays.</small></div>`;
+    body = `<div class="field"><label>Repeating pattern</label><p class="preset-hint">Work a set number of days, then have a set number off — the same cycle over and over.</p><div class="wlabel">Quick fill<span class="quick"><button data-blockfill="4-4">4 on, 4 off</button><button data-blockfill="7-7">7 on, 7 off</button><button data-blockfill="5-2">5 on, 2 off</button></span></div><div class="row"><div><span class="minilabel">Days working in a row</span><input type="number" min="1" max="30" step="1" data-on value="${p.onDays}"></div><div><span class="minilabel">Days off in a row</span><input type="number" min="1" max="30" step="1" data-off value="${p.offDays}"></div><div><span class="minilabel">Pattern starts on</span><input type="date" data-blockanchor value="${p.blockAnchor}"></div></div><small>Repeats every ${p.onDays + p.offDays} days. Pick the date of your first working day.</small></div>`;
   }
 
   let strip = '';
@@ -159,10 +130,9 @@ export function renderSchedule(state) {
       <span class="nm">${esc(p.name)}</span>
     </div>
     <div class="mode-select">
-      <button class="mode-btn ${p.mode === 'weekly' ? 'on' : ''}" data-mode="weekly"><span class="t">Same every week</span><span class="d">Fixed Mon–Sun pattern</span></button>
-      <button class="mode-btn ${p.mode === 'rotweek' ? 'on' : ''}" data-mode="rotweek"><span class="t">Rotating weeks</span><span class="d">2, 3 or 4-week cycle</span></button>
-      <button class="mode-btn ${p.mode === 'block' ? 'on' : ''}" data-mode="block"><span class="t">Rolling blocks</span><span class="d">N on / M off</span></button>
-      <button class="mode-btn ${p.mode === 'constrained' ? 'on' : ''}" data-mode="constrained"><span class="t">Constrained block</span><span class="d">Shifts off-start past forbidden days</span></button>
+      <button class="mode-btn ${p.mode === 'weekly' ? 'on' : ''}" data-mode="weekly"><span class="t">The same days every week</span><span class="d">e.g. always Mon to Fri</span></button>
+      <button class="mode-btn ${p.mode === 'rotweek' ? 'on' : ''}" data-mode="rotweek"><span class="t">A rota that rotates</span><span class="d">A 2, 3 or 4-week cycle</span></button>
+      <button class="mode-btn ${p.mode === 'block' ? 'on' : ''}" data-mode="block"><span class="t">So many days on, then off</span><span class="d">e.g. 4 days on, 4 days off</span></button>
     </div>
     ${renderPresets()}
     <div class="daykey">
@@ -184,7 +154,7 @@ export function renderCal(state) {
 
   // Filter bar — injected just above the month-nav inside tab-calendar
   const calTab = document.getElementById('tab-calendar');
-  let filterEl = calTab.querySelector('.cal-filter-bar');
+  const filterEl = calTab.querySelector('.cal-filter-bar');
   // Remove old bar and re-inject so it always reflects latest people list
   if (filterEl) filterEl.remove();
   const barHtml = renderFilterBar(state);

@@ -19,9 +19,10 @@ https://REPLACE_WITH_YOUR_USERNAME.github.io/free-day-finder/
 
 ## Features
 
-- **Three rota modes** — fixed weekly, rotating multi-week, and rolling
-  N-on / M-off blocks.
-- **12 presets** covering 9–5, 4-on/4-off, Panama 2-2-3, DuPont and more.
+- **Three rota modes** — the same days every week, a rota that rotates over
+  several weeks, and a repeating "so many days on, so many off" pattern.
+- **One-tap presets** for common weekly and rotating rotas, plus quick-fill
+  buttons (4-on/4-off, 7-on/7-off, 5-on/2-off) inside the repeating pattern.
 - **Calendar view** — see every "everyone free" day at a glance.
 - **Date-range list** — pick a window and export shared free dates as CSV.
 - **Light & dark themes** with system preference detection.

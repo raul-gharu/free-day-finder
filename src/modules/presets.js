@@ -3,16 +3,21 @@
  *
  * Each preset's `apply(person)` mutates the given person object in place to
  * configure that rota — callers are expected to re-render afterwards.
+ *
+ * Simple "so many days on, so many days off" rotas are NOT listed here — they
+ * are all handled by the single "Repeating pattern" editor, which offers its
+ * own one-tap quick-fill buttons. These presets only cover patterns that
+ * cannot be expressed as a plain on/off cycle.
  */
 
-import { isoToday, mondayOf } from './dates.js';
+import { mondayOf } from './dates.js';
 
 export const PRESETS = [
   {
     id: '9to5',
-    cat: 'Fixed',
-    t: '9–5 Mon–Fri',
-    d: 'Standard office week',
+    cat: 'Same every week',
+    t: '9–5, Mon to Fri',
+    d: 'A standard office week',
     apply: (p) => {
       p.mode = 'weekly';
       p.work = [false, true, true, true, true, true, false];
@@ -20,9 +25,9 @@ export const PRESETS = [
   },
   {
     id: 'mf-we',
-    cat: 'Fixed',
+    cat: 'Same every week',
     t: 'Weekends only',
-    d: 'Sat & Sun working',
+    d: 'Working Saturday and Sunday',
     apply: (p) => {
       p.mode = 'weekly';
       p.work = [true, false, false, false, false, false, true];
@@ -30,79 +35,19 @@ export const PRESETS = [
   },
   {
     id: '5over7',
-    cat: 'Fixed',
-    t: '5 over 7',
-    d: 'Any 5 of 7 days (Tue–Sat)',
+    cat: 'Same every week',
+    t: '5 days over 7',
+    d: 'Working Tuesday to Saturday',
     apply: (p) => {
       p.mode = 'weekly';
       p.work = [false, false, true, true, true, true, true];
     },
   },
   {
-    id: '4on4off',
-    cat: 'Blocks',
-    t: '4 on / 4 off',
-    d: 'Emergency services, 12h',
-    apply: (p) => {
-      p.mode = 'block';
-      p.onDays = 4;
-      p.offDays = 4;
-      p.blockAnchor = isoToday();
-    },
-  },
-  {
-    id: '7on7off',
-    cat: 'Blocks',
-    t: '7 on / 7 off',
-    d: 'A week on, a week off',
-    apply: (p) => {
-      p.mode = 'block';
-      p.onDays = 7;
-      p.offDays = 7;
-      p.blockAnchor = isoToday();
-    },
-  },
-  {
-    id: '3on3off',
-    cat: 'Blocks',
-    t: '3 on / 3 off',
-    d: 'Short rolling block',
-    apply: (p) => {
-      p.mode = 'block';
-      p.onDays = 3;
-      p.offDays = 3;
-      p.blockAnchor = isoToday();
-    },
-  },
-  {
-    id: '2on2off',
-    cat: 'Blocks',
-    t: '2 on / 2 off',
-    d: 'Continental-style',
-    apply: (p) => {
-      p.mode = 'block';
-      p.onDays = 2;
-      p.offDays = 2;
-      p.blockAnchor = isoToday();
-    },
-  },
-  {
-    id: '5on2off',
-    cat: 'Blocks',
-    t: '5 on / 2 off',
-    d: 'Rolling 5-2',
-    apply: (p) => {
-      p.mode = 'block';
-      p.onDays = 5;
-      p.offDays = 2;
-      p.blockAnchor = isoToday();
-    },
-  },
-  {
     id: 'panama',
-    cat: 'Rotating 2wk',
+    cat: 'Rotating weeks',
     t: 'Panama (2-2-3)',
-    d: '2 on, 2 off, 3 on / flips',
+    d: '2 on, 2 off, 3 on, then it flips',
     apply: (p) => {
       p.mode = 'rotweek';
       p.rotAnchor = mondayOf(new Date());
@@ -114,9 +59,9 @@ export const PRESETS = [
   },
   {
     id: 'altwk',
-    cat: 'Rotating 2wk',
+    cat: 'Rotating weeks',
     t: 'Alternating weeks',
-    d: 'Weekends one wk, midweek next',
+    d: 'Weekends one week, midweek the next',
     apply: (p) => {
       p.mode = 'rotweek';
       p.rotAnchor = mondayOf(new Date());
@@ -128,9 +73,9 @@ export const PRESETS = [
   },
   {
     id: 'everyother',
-    cat: 'Rotating 2wk',
+    cat: 'Rotating weeks',
     t: 'Every other weekend',
-    d: 'Mon–Fri + alternate Sat/Sun',
+    d: 'Mon to Fri, plus every second Sat and Sun',
     apply: (p) => {
       p.mode = 'rotweek';
       p.rotAnchor = mondayOf(new Date());
@@ -142,9 +87,9 @@ export const PRESETS = [
   },
   {
     id: 'dupont',
-    cat: 'Rotating 4wk',
+    cat: 'Rotating weeks',
     t: 'DuPont (4-week)',
-    d: '4 on/3 off rotating cycle',
+    d: 'A 4-week rotating shift cycle',
     apply: (p) => {
       p.mode = 'rotweek';
       p.rotAnchor = mondayOf(new Date());
