@@ -25,6 +25,25 @@ function rotChips(arr, wi) {
   ).join('');
 }
 
+function weekdayOptions(selected) {
+  return DOW_ORDER.map(
+    (i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${DOW[i]}</option>`,
+  ).join('');
+}
+
+/**
+ * Optional "never off on two chosen days together" section for block mode.
+ * Collapsed (checkbox off) by default; ticking it reveals two weekday pickers.
+ */
+function restrictionBlock(p) {
+  const on = Boolean(p.restrictOff);
+  const days = p.restrictDays || [3, 4];
+  const pickers = on
+    ? `<div class="row restrict-pickers"><div><span class="minilabel">First day</span><select data-restrict-a>${weekdayOptions(days[0])}</select></div><div><span class="minilabel">Second day</span><select data-restrict-b>${weekdayOptions(days[1])}</select></div></div><small>We'll keep the pattern going but nudge each break so it never falls on both of these days at once. The odd working stretch may run a day or two longer as a result.</small>`
+    : '';
+  return `<div class="restrict"><label class="restrict-toggle"><input type="checkbox" data-restrict-toggle ${on ? 'checked' : ''}> Add a restriction (optional)</label><p class="preset-hint">Never off on two days in a row that I choose — handy if a job means you're always in on, say, a Wednesday and Thursday.</p>${pickers}</div>`;
+}
+
 function renderPresets() {
   return (
     '<div class="weekblock"><div class="wlabel">Start from a common rota</div><p class="preset-hint">Tap one to set it up in one go, then fine-tune the days or start date below.</p><div class="preset-grid">' +
@@ -114,7 +133,7 @@ export function renderSchedule(state) {
       .join('');
     body += `<div class="field"><div class="row"><button class="btn btn-ghost" data-addweek>+ Add another week</button><div><span class="minilabel">Pattern started the week of</span><input type="date" data-rotanchor value="${p.rotAnchor}"></div></div><small>Pick the date your pattern starts. It then repeats every ${p.weeks.length} weeks.</small></div>`;
   } else {
-    body = `<div class="field"><label>Repeating pattern</label><p class="preset-hint">Work a set number of days, then have a set number off — the same cycle over and over.</p><div class="wlabel">Quick fill<span class="quick"><button data-blockfill="4-4">4 on, 4 off</button><button data-blockfill="7-7">7 on, 7 off</button><button data-blockfill="5-2">5 on, 2 off</button></span></div><div class="row"><div><span class="minilabel">Days working in a row</span><input type="number" min="1" max="30" step="1" data-on value="${p.onDays}"></div><div><span class="minilabel">Days off in a row</span><input type="number" min="1" max="30" step="1" data-off value="${p.offDays}"></div><div><span class="minilabel">Pattern starts on</span><input type="date" data-blockanchor value="${p.blockAnchor}"></div></div><small>Repeats every ${p.onDays + p.offDays} days. Pick the date of your first working day.</small></div>`;
+    body = `<div class="field"><label>Repeating pattern</label><p class="preset-hint">Work a set number of days, then have a set number off — the same cycle over and over.</p><div class="wlabel">Quick fill<span class="quick"><button data-blockfill="4-4">4 on, 4 off</button><button data-blockfill="7-7">7 on, 7 off</button><button data-blockfill="5-2">5 on, 2 off</button></span></div><div class="row"><div><span class="minilabel">Days working in a row</span><input type="number" min="1" max="30" step="1" data-on value="${p.onDays}"></div><div><span class="minilabel">Days off in a row</span><input type="number" min="1" max="30" step="1" data-off value="${p.offDays}"></div><div><span class="minilabel">Pattern starts on</span><input type="date" data-blockanchor value="${p.blockAnchor}"></div></div><small>Repeats every ${p.onDays + p.offDays} days. Pick the date of your first working day.</small>${restrictionBlock(p)}</div>`;
   }
 
   let strip = '';

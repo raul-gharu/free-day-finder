@@ -5,7 +5,7 @@
  * monotonic IDs. Callers own the people array.
  */
 
-import { isoToday, mondayOf } from './dates.js';
+import { isoToday, mondayOf, parseISO, iso } from './dates.js';
 import { PALETTE } from './schedule.js';
 
 let nextId = 1;
@@ -35,26 +35,45 @@ export function defaultPerson(name, colourIndex = 0) {
     onDays: 4,
     offDays: 4,
     blockAnchor: isoToday(),
+    // Optional "never off on these two days together" restriction for block
+    // mode. Off by default; restrictDays holds two JS weekday indices
+    // (0=Sun … 6=Sat), defaulting to Wednesday + Thursday.
+    restrictOff: false,
+    restrictDays: [3, 4],
   };
 }
 
 /**
  * Upgrade a person object loaded from an older version of the app.
  *
- * The old "constrained block" mode was folded into the simple repeating
- * "block" pattern. Map any such person onto the nearest plain on/off cycle so
- * their saved rota still works: minimum working run → days on, break length →
- * days off, first day off → pattern start.
+ * The old "constrained block" mode is now a plain repeating "block" pattern
+ * plus the optional weekday restriction. Map any such person across so their
+ * saved rota still works: minimum working run → days on, break length → days
+ * off, forbidden start days → the restriction. The block anchor is the first
+ * working day, so it sits `onDays` before the old first day off.
  */
 export function migratePerson(p) {
   if (p && p.mode === 'constrained') {
-    return {
+    const onDays = Math.max(1, p.cMinWork | 0) || 4;
+    const offDays = Math.max(1, p.cOffLen | 0) || 4;
+    const firstOff = p.cFirstOff ? parseISO(p.cFirstOff) : parseISO(isoToday());
+    firstOff.setDate(firstOff.getDate() - onDays);
+    // Old cForbidStart used Monday-first indices; convert back to JS days.
+    const restrictDays = (p.cForbidStart || []).slice(0, 2).map((d) => (d + 1) % 7);
+    const migrated = {
       ...p,
       mode: 'block',
-      onDays: Math.max(1, p.cMinWork | 0) || 4,
-      offDays: Math.max(1, p.cOffLen | 0) || 4,
-      blockAnchor: p.cFirstOff || isoToday(),
+      onDays,
+      offDays,
+      blockAnchor: iso(firstOff),
+      restrictOff: restrictDays.length >= 2,
+      restrictDays: restrictDays.length >= 2 ? restrictDays : [3, 4],
     };
+    delete migrated.cMinWork;
+    delete migrated.cOffLen;
+    delete migrated.cFirstOff;
+    delete migrated.cForbidStart;
+    return migrated;
   }
   return p;
 }

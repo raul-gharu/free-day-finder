@@ -271,7 +271,8 @@ button {
 /* ---- Inputs ----------------------------------------------- */
 input[type='text'],
 input[type='number'],
-input[type='date'] {
+input[type='date'],
+select {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -530,6 +531,29 @@ input:focus {
   font-size: var(--text-xs);
   color: var(--color-text-muted);
   margin-bottom: var(--space-3);
+}
+
+.restrict {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.restrict-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: var(--space-2);
+}
+.restrict-toggle input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.restrict-pickers select {
+  width: 100%;
 }
 .preset-grid {
   display: grid;

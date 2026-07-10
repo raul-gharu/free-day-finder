@@ -79,9 +79,15 @@ function loadSampleData() {
   const brother = defaultPerson('Brother', 2);
   brother.color = PALETTE[2];
   brother.mode = 'block';
-  brother.onDays = 7;
+  // Roughly 7 on / 2 off, but his job means he's never off Wed + Thu together.
+  // The working run flexes (6–8 days) so each break skips past that pair.
+  // First working day sits 6 days before his first day off (Mon 6 Jul 2026),
+  // which lines the breaks up with his real calendar.
+  brother.onDays = 6;
   brother.offDays = 2;
-  brother.blockAnchor = isoToday();
+  brother.blockAnchor = '2026-06-30';
+  brother.restrictOff = true;
+  brother.restrictDays = [3, 4]; // Wednesday + Thursday (JS day indices)
 
   // Run everyone through migratePerson so rotas saved by older versions of
   // the app are upgraded to the current shape on load.
@@ -224,6 +230,19 @@ document.getElementById('tab-schedule').addEventListener('change', (e) => {
   }
   if (e.target.matches('[data-blockanchor]')) {
     p.blockAnchor = e.target.value;
+    render();
+  }
+  if (e.target.matches('[data-restrict-toggle]')) {
+    p.restrictOff = e.target.checked;
+    if (!Array.isArray(p.restrictDays) || p.restrictDays.length < 2) p.restrictDays = [3, 4];
+    render();
+  }
+  if (e.target.matches('[data-restrict-a]')) {
+    p.restrictDays = [+e.target.value, p.restrictDays?.[1] ?? 4];
+    render();
+  }
+  if (e.target.matches('[data-restrict-b]')) {
+    p.restrictDays = [p.restrictDays?.[0] ?? 3, +e.target.value];
     render();
   }
 });
