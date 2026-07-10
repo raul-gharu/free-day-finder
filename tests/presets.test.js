@@ -14,12 +14,16 @@ describe('PRESETS', () => {
     expect(p.work).toEqual([false, true, true, true, true, true, false]);
   });
 
-  it('configures the 4-on/4-off preset as a block', () => {
-    const p = {};
-    PRESETS.find((x) => x.id === '4on4off').apply(p);
-    expect(p.mode).toBe('block');
-    expect(p.onDays).toBe(4);
-    expect(p.offDays).toBe(4);
+  it('no longer lists simple on/off block presets', () => {
+    // Simple on/off cycles are handled by the single "Repeating pattern"
+    // editor and its quick-fill buttons, not by standalone presets.
+    const modes = PRESETS.map((x) => {
+      const p = {};
+      x.apply(p);
+      return p.mode;
+    });
+    expect(modes).not.toContain('block');
+    expect(modes).not.toContain('constrained');
   });
 
   it('configures the DuPont preset as a 4-week rotation', () => {

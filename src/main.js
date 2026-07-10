@@ -7,7 +7,7 @@
 
 import { iso, mondayOf, isoToday } from './modules/dates.js';
 import { PRESETS } from './modules/presets.js';
-import { defaultPerson, resetIds } from './modules/people.js';
+import { defaultPerson, resetIds, migratePerson } from './modules/people.js';
 import { PALETTE } from './modules/schedule.js';
 import { renderPeople, renderSchedule, renderCal, renderList } from './modules/views.js';
 
@@ -24,6 +24,11 @@ const state = {
   // Empty set = "Everyone" (all selected).
   calFilter: new Set(),
 };
+
+/** Clamp a days-on / days-off entry to a whole number between 1 and 30. */
+function clampDays(value) {
+  return Math.min(30, Math.max(1, Math.round(+value) || 1));
+}
 
 function render() {
   renderPeople(state);
@@ -59,8 +64,8 @@ function loadSampleData() {
   // Week 1: works Mon, Tue, Sat, Sun — off Wed, Thu, Fri
   // Week 2: works Wed, Thu, Fri     — off Mon, Tue, Sat, Sun
   mum.weeks = [
-    [true,  true,  true,  false, false, false, true],
-    [false, false, false, true,  true,  true,  false],
+    [true, true, true, false, false, false, true],
+    [false, false, false, true, true, true, false],
   ];
   mum.rotAnchor = mondayOf(new Date());
 
@@ -73,14 +78,14 @@ function loadSampleData() {
 
   const brother = defaultPerson('Brother', 2);
   brother.color = PALETTE[2];
-  brother.mode = 'constrained';
-  brother.cMinWork = 7;
-  brother.cOffLen = 2;
-  brother.cFirstOff = isoToday();
-  // Wed=2, Thu=3 in Mon-first order (Mon=0)
-  brother.cForbidStart = [2, 3];
+  brother.mode = 'block';
+  brother.onDays = 7;
+  brother.offDays = 2;
+  brother.blockAnchor = isoToday();
 
-  state.people = [mum, dad, brother];
+  // Run everyone through migratePerson so rotas saved by older versions of
+  // the app are upgraded to the current shape on load.
+  state.people = [mum, dad, brother].map(migratePerson);
   state.selId = mum.id;
   render();
 }
@@ -191,13 +196,12 @@ document.getElementById('tab-schedule').addEventListener('click', (e) => {
     render();
   }
 
-  // Constrained mode: toggle forbidden start day
-  const cfd = e.target.closest('[data-cfd]');
-  if (cfd) {
-    const day = +cfd.dataset.cfd;
-    const idx = p.cForbidStart.indexOf(day);
-    if (idx === -1) p.cForbidStart.push(day);
-    else p.cForbidStart.splice(idx, 1);
+  // Repeating pattern: one-tap quick-fill of the on/off numbers
+  const fill = e.target.closest('[data-blockfill]');
+  if (fill) {
+    const [on, off] = fill.dataset.blockfill.split('-').map(Number);
+    p.onDays = on;
+    p.offDays = off;
     render();
     return;
   }
@@ -211,28 +215,15 @@ document.getElementById('tab-schedule').addEventListener('change', (e) => {
     render();
   }
   if (e.target.matches('[data-on]')) {
-    p.onDays = Math.max(1, +e.target.value || 1);
+    p.onDays = clampDays(e.target.value);
     render();
   }
   if (e.target.matches('[data-off]')) {
-    p.offDays = Math.max(1, +e.target.value || 1);
+    p.offDays = clampDays(e.target.value);
     render();
   }
   if (e.target.matches('[data-blockanchor]')) {
     p.blockAnchor = e.target.value;
-    render();
-  }
-  // Constrained mode fields
-  if (e.target.matches('[data-cminwork]')) {
-    p.cMinWork = Math.max(1, +e.target.value || 1);
-    render();
-  }
-  if (e.target.matches('[data-cofflen]')) {
-    p.cOffLen = Math.max(1, +e.target.value || 1);
-    render();
-  }
-  if (e.target.matches('[data-cfirstoff]')) {
-    p.cFirstOff = e.target.value;
     render();
   }
 });

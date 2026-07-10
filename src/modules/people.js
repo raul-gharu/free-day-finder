@@ -35,12 +35,28 @@ export function defaultPerson(name, colourIndex = 0) {
     onDays: 4,
     offDays: 4,
     blockAnchor: isoToday(),
-    // Constrained block fields
-    cMinWork: 7,
-    cOffLen: 2,
-    cFirstOff: isoToday(),
-    cForbidStart: [],
   };
+}
+
+/**
+ * Upgrade a person object loaded from an older version of the app.
+ *
+ * The old "constrained block" mode was folded into the simple repeating
+ * "block" pattern. Map any such person onto the nearest plain on/off cycle so
+ * their saved rota still works: minimum working run → days on, break length →
+ * days off, first day off → pattern start.
+ */
+export function migratePerson(p) {
+  if (p && p.mode === 'constrained') {
+    return {
+      ...p,
+      mode: 'block',
+      onDays: Math.max(1, p.cMinWork | 0) || 4,
+      offDays: Math.max(1, p.cOffLen | 0) || 4,
+      blockAnchor: p.cFirstOff || isoToday(),
+    };
+  }
+  return p;
 }
 
 /** Escape HTML-sensitive characters for safe insertion into innerHTML. */
