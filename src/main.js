@@ -8,7 +8,7 @@
 import { iso, mondayOf, isoToday } from './modules/dates.js';
 import { PRESETS } from './modules/presets.js';
 import { defaultPerson, resetIds, migratePerson } from './modules/people.js';
-import { PALETTE } from './modules/schedule.js';
+import { PALETTE, blocksOf } from './modules/schedule.js';
 import { renderPeople, renderSchedule, renderCal, renderList } from './modules/views.js';
 
 const state = {
@@ -28,6 +28,15 @@ const state = {
 /** Clamp a days-on / days-off entry to a whole number between 1 and 30. */
 function clampDays(value) {
   return Math.min(30, Math.max(1, Math.round(+value) || 1));
+}
+
+/**
+ * Ensure a block person has a concrete `blocks` array to edit, materialising
+ * one from an older person's single onDays / offDays pair when needed.
+ */
+function ensureBlocks(p) {
+  if (!Array.isArray(p.blocks) || !p.blocks.length) p.blocks = blocksOf(p);
+  return p.blocks;
 }
 
 function render() {
@@ -72,22 +81,24 @@ function loadSampleData() {
   const dad = defaultPerson('Dad', 1);
   dad.color = PALETTE[1];
   dad.mode = 'block';
-  dad.onDays = 4;
-  dad.offDays = 4;
+  dad.blocks = [{ on: 4, off: 4 }];
   dad.blockAnchor = isoToday();
 
   const brother = defaultPerson('Brother', 2);
   brother.color = PALETTE[2];
   brother.mode = 'block';
-  // Roughly 7 on / 2 off, but his job means he's never off Wed + Thu together.
-  // The working run flexes (6–8 days) so each break skips past that pair.
-  // First working day sits 6 days before his first day off (Mon 6 Jul 2026),
-  // which lines the breaks up with his real calendar.
-  brother.onDays = 6;
-  brother.offDays = 2;
-  brother.blockAnchor = '2026-06-30';
-  brother.restrictOff = true;
-  brother.restrictDays = [3, 4]; // Wednesday + Thursday (JS day indices)
+  // A real 6-week (42-day) rota: five blocks whose working runs and breaks
+  // vary, arranged so a Wednesday + Thursday break never occurs — no weekday
+  // restriction needed. The cycle's first working day is Wed 8 Jul 2026, so
+  // the previous cycle's closing 3-day break covers Sun–Tue 5–7 Jul.
+  brother.blocks = [
+    { on: 6, off: 2 },
+    { on: 7, off: 2 },
+    { on: 6, off: 2 },
+    { on: 6, off: 3 },
+    { on: 5, off: 3 },
+  ];
+  brother.blockAnchor = '2026-07-08';
 
   // Run everyone through migratePerson so rotas saved by older versions of
   // the app are upgraded to the current shape on load.
@@ -202,12 +213,29 @@ document.getElementById('tab-schedule').addEventListener('click', (e) => {
     render();
   }
 
-  // Repeating pattern: one-tap quick-fill of the on/off numbers
+  // Repeating pattern: one-tap quick-fill of the first block's on/off numbers
   const fill = e.target.closest('[data-blockfill]');
   if (fill) {
     const [on, off] = fill.dataset.blockfill.split('-').map(Number);
-    p.onDays = on;
-    p.offDays = off;
+    p.blocks = [{ on, off }];
+    render();
+    return;
+  }
+
+  // Repeating pattern: append another on/off block to the cycle
+  if (e.target.closest('[data-addblock]')) {
+    const blocks = ensureBlocks(p);
+    const last = blocks[blocks.length - 1];
+    blocks.push({ on: last.on, off: last.off });
+    render();
+    return;
+  }
+
+  // Repeating pattern: remove a block (a cycle always keeps at least one)
+  const bdel = e.target.closest('[data-blockdel]');
+  if (bdel) {
+    const blocks = ensureBlocks(p);
+    if (blocks.length > 1) blocks.splice(+bdel.dataset.blockdel, 1);
     render();
     return;
   }
@@ -221,11 +249,11 @@ document.getElementById('tab-schedule').addEventListener('change', (e) => {
     render();
   }
   if (e.target.matches('[data-on]')) {
-    p.onDays = clampDays(e.target.value);
+    ensureBlocks(p)[+e.target.dataset.on].on = clampDays(e.target.value);
     render();
   }
   if (e.target.matches('[data-off]')) {
-    p.offDays = clampDays(e.target.value);
+    ensureBlocks(p)[+e.target.dataset.off].off = clampDays(e.target.value);
     render();
   }
   if (e.target.matches('[data-blockanchor]')) {

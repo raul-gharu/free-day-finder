@@ -31,6 +31,16 @@ describe('migratePerson', () => {
     // Old constrained-only fields are dropped.
     expect(m.cMinWork).toBeUndefined();
     expect(m.cForbidStart).toBeUndefined();
+    // The migrated cycle is expressed as a single block too.
+    expect(m.blocks).toEqual([{ on: 7, off: 2 }]);
+  });
+
+  it('leaves a legacy single-block person working as a one-block cycle', () => {
+    // Stored before multi-block support: no `blocks`, just onDays / offDays.
+    const p = { mode: 'block', onDays: 4, offDays: 4, blockAnchor: '2026-06-15' };
+    expect(migratePerson(p)).toBe(p);
+    expect(worksOn(p, new Date(2026, 5, 15))).toBe(true); // first ON day
+    expect(worksOn(p, new Date(2026, 5, 19))).toBe(false); // OFF block
   });
 
   it('keeps the old first day off as a genuine day off after migration', () => {

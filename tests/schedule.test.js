@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { worksOn, isFree, findFreeDates, summarise } from '../src/modules/schedule.js';
+import {
+  worksOn,
+  isFree,
+  findFreeDates,
+  summarise,
+  blocksOf,
+  cycleLength,
+} from '../src/modules/schedule.js';
 
 describe('worksOn — weekly mode', () => {
   const person = {
@@ -74,6 +81,131 @@ describe('worksOn — block mode', () => {
   });
 });
 
+describe('blocksOf / cycleLength', () => {
+  it('falls back to onDays / offDays for a legacy single-block person', () => {
+    const p = { mode: 'block', onDays: 5, offDays: 2, blockAnchor: '2026-01-01' };
+    expect(blocksOf(p)).toEqual([{ on: 5, off: 2 }]);
+    expect(cycleLength(p)).toBe(7);
+  });
+
+  it('reads a modern multi-block cycle and clamps to whole numbers ≥ 1', () => {
+    const p = {
+      mode: 'block',
+      blocks: [
+        { on: 6, off: 2 },
+        { on: 0, off: 3 },
+      ],
+    };
+    expect(blocksOf(p)).toEqual([
+      { on: 6, off: 2 },
+      { on: 1, off: 3 },
+    ]);
+    expect(cycleLength(p)).toBe(6 + 2 + 1 + 3);
+  });
+});
+
+describe('worksOn — multi-block cycle', () => {
+  // Brother's real 6-week (42-day) rota, with no weekday restriction.
+  // Cycle blocks: 6/2, 7/2, 6/2, 6/3, 5/3. First working day Wed 8 Jul 2026.
+  const brother = {
+    mode: 'block',
+    blocks: [
+      { on: 6, off: 2 },
+      { on: 7, off: 2 },
+      { on: 6, off: 2 },
+      { on: 6, off: 3 },
+      { on: 5, off: 3 },
+    ],
+    blockAnchor: '2026-07-08',
+  };
+
+  const isoOffDays = (from, to) => {
+    const out = [];
+    for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
+      const day = new Date(d);
+      if (!worksOn(brother, day)) {
+        out.push(
+          `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`,
+        );
+      }
+    }
+    return out;
+  };
+
+  it('produces exactly the observed off days across Jul–Sep 2026', () => {
+    // Includes Jul 5-7, from the previous cycle's closing 3-day break.
+    expect(isoOffDays(new Date(2026, 6, 1), new Date(2026, 8, 10))).toEqual([
+      '2026-07-05',
+      '2026-07-06',
+      '2026-07-07',
+      '2026-07-14',
+      '2026-07-15',
+      '2026-07-23',
+      '2026-07-24',
+      '2026-07-31',
+      '2026-08-01',
+      '2026-08-08',
+      '2026-08-09',
+      '2026-08-10',
+      '2026-08-16',
+      '2026-08-17',
+      '2026-08-18',
+      '2026-08-25',
+      '2026-08-26',
+      '2026-09-03',
+      '2026-09-04',
+    ]);
+  });
+
+  it.each([
+    ['2026-07-08', true], // first working day of the cycle
+    ['2026-07-13', true], // last day of block 1's working run
+    ['2026-07-14', false], // block 1 off
+    ['2026-07-15', false],
+    ['2026-07-16', true], // block 2 working
+    ['2026-07-23', false], // block 2 off
+    ['2026-07-31', false], // block 3 off
+    ['2026-08-08', false], // block 4 off (3 days)
+    ['2026-08-10', false],
+    ['2026-08-11', true], // block 5 working
+    ['2026-08-16', false], // block 5 off (3 days)
+    ['2026-08-19', true], // cycle repeats: block 1 first working day again
+    ['2026-09-03', false], // second cycle, block 2 off
+  ])('checkpoint %s → working=%s', (isoDate, working) => {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    expect(worksOn(brother, new Date(y, m - 1, d))).toBe(working);
+  });
+
+  it('never schedules a Wednesday + Thursday off pair anywhere in 2026', () => {
+    for (let d = new Date(2026, 0, 1); d <= new Date(2026, 11, 31); d.setDate(d.getDate() + 1)) {
+      const today = new Date(d);
+      const tomorrow = new Date(d);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      if (today.getDay() === 3 && tomorrow.getDay() === 4) {
+        const bothOff = !worksOn(brother, today) && !worksOn(brother, tomorrow);
+        expect(bothOff).toBe(false);
+      }
+    }
+  });
+
+  it('repeats exactly every 42 days', () => {
+    for (let i = 0; i < 90; i++) {
+      const base = new Date(2026, 6, 8 + i);
+      const next = new Date(2026, 6, 8 + i + 42);
+      expect(worksOn(brother, base)).toBe(worksOn(brother, next));
+    }
+  });
+
+  it('matches a single-block cycle to the legacy onDays / offDays result', () => {
+    const asBlocks = { mode: 'block', blocks: [{ on: 4, off: 4 }], blockAnchor: '2026-06-15' };
+    const legacy = { mode: 'block', onDays: 4, offDays: 4, blockAnchor: '2026-06-15' };
+    for (let i = -10; i < 30; i++) {
+      const day = new Date(2026, 5, 15 + i);
+      expect(worksOn(asBlocks, day)).toBe(worksOn(legacy, day));
+    }
+  });
+});
+
 describe('worksOn — block mode with weekday restriction', () => {
   // Brother: ~7 on / 2 off but never off Wednesday + Thursday together.
   // Base working run is 6, flexing longer to skip past the forbidden pair.
@@ -140,6 +272,25 @@ describe('worksOn — block mode with weekday restriction', () => {
 });
 
 describe('summarise', () => {
+  it('describes a single-block cycle as "N on / M off"', () => {
+    expect(summarise({ mode: 'block', blocks: [{ on: 4, off: 4 }] })).toBe('4 on / 4 off');
+  });
+
+  it('describes a multi-block cycle by block count and total length', () => {
+    expect(
+      summarise({
+        mode: 'block',
+        blocks: [
+          { on: 6, off: 2 },
+          { on: 7, off: 2 },
+          { on: 6, off: 2 },
+          { on: 6, off: 3 },
+          { on: 5, off: 3 },
+        ],
+      }),
+    ).toBe('5-block cycle (42 days)');
+  });
+
   it('notes the weekday restriction for a block person', () => {
     expect(
       summarise({

@@ -7,7 +7,7 @@
  */
 
 import { DOW, DOW_ORDER, stripTime, MS_PER_DAY, parseISO, fmt } from './dates.js';
-import { worksOn, isFree, summarise, findFreeDates } from './schedule.js';
+import { worksOn, isFree, summarise, findFreeDates, blocksOf, cycleLength } from './schedule.js';
 import { PRESETS } from './presets.js';
 import { esc } from './people.js';
 
@@ -42,6 +42,36 @@ function restrictionBlock(p) {
     ? `<div class="row restrict-pickers"><div><span class="minilabel">First day</span><select data-restrict-a>${weekdayOptions(days[0])}</select></div><div><span class="minilabel">Second day</span><select data-restrict-b>${weekdayOptions(days[1])}</select></div></div><small>We'll keep the pattern going but nudge each break so it never falls on both of these days at once. The odd working stretch may run a day or two longer as a result.</small>`
     : '';
   return `<div class="restrict"><label class="restrict-toggle"><input type="checkbox" data-restrict-toggle ${on ? 'checked' : ''}> Add a restriction (optional)</label><p class="preset-hint">Never off on two days in a row that I choose — handy if a job means you're always in on, say, a Wednesday and Thursday.</p>${pickers}</div>`;
+}
+
+/**
+ * One "days on / days off" row for block index `i`. When the cycle has more
+ * than one block each row is labelled and carries a remove button.
+ */
+function blockRow(b, i, total) {
+  const heading =
+    total > 1
+      ? `<div class="block-rowhead"><span class="block-tag">Block ${i + 1}</span><button class="block-remove" data-blockdel="${i}" aria-label="Remove block ${i + 1}">Remove</button></div>`
+      : '';
+  return `<div class="block-row">${heading}<div class="row"><div><span class="minilabel">Days working in a row</span><input type="number" min="1" max="30" step="1" data-on="${i}" value="${b.on}"></div><div><span class="minilabel">Days off in a row</span><input type="number" min="1" max="30" step="1" data-off="${i}" value="${b.off}"></div></div></div>`;
+}
+
+/** Live "Repeats every N days" line, adding a weeks figure when it divides. */
+function cycleSummary(p) {
+  const days = cycleLength(p);
+  const weeks = days % 7 === 0 ? ` (${days / 7} week${days / 7 === 1 ? '' : 's'})` : '';
+  return `Repeats every ${days} day${days === 1 ? '' : 's'}${weeks}.`;
+}
+
+/** Editor body for the repeating block-cycle mode. */
+function renderBlockEditor(p) {
+  const blocks = blocksOf(p);
+  const multi = blocks.length > 1;
+  const quickFill = multi
+    ? ''
+    : `<div class="wlabel">Quick fill<span class="quick"><button data-blockfill="4-4">4 on, 4 off</button><button data-blockfill="7-7">7 on, 7 off</button><button data-blockfill="5-2">5 on, 2 off</button></span></div>`;
+  const rows = blocks.map((b, i) => blockRow(b, i, blocks.length)).join('');
+  return `<div class="field"><label>Repeating pattern</label><p class="preset-hint">Work a set number of days, then have a set number off — the same cycle over and over. Most rotas need just one block; add more only if your cycle changes week to week.</p>${quickFill}<div class="block-list">${rows}</div><div class="row block-actions"><button class="btn btn-ghost" data-addblock>+ Add another block (optional)</button><div><span class="minilabel">Pattern starts on</span><input type="date" data-blockanchor value="${p.blockAnchor}"></div></div><small class="cycle-summary">${cycleSummary(p)} Pick the date of your first working day.</small>${restrictionBlock(p)}</div>`;
 }
 
 function renderPresets() {
@@ -133,7 +163,7 @@ export function renderSchedule(state) {
       .join('');
     body += `<div class="field"><div class="row"><button class="btn btn-ghost" data-addweek>+ Add another week</button><div><span class="minilabel">Pattern started the week of</span><input type="date" data-rotanchor value="${p.rotAnchor}"></div></div><small>Pick the date your pattern starts. It then repeats every ${p.weeks.length} weeks.</small></div>`;
   } else {
-    body = `<div class="field"><label>Repeating pattern</label><p class="preset-hint">Work a set number of days, then have a set number off — the same cycle over and over.</p><div class="wlabel">Quick fill<span class="quick"><button data-blockfill="4-4">4 on, 4 off</button><button data-blockfill="7-7">7 on, 7 off</button><button data-blockfill="5-2">5 on, 2 off</button></span></div><div class="row"><div><span class="minilabel">Days working in a row</span><input type="number" min="1" max="30" step="1" data-on value="${p.onDays}"></div><div><span class="minilabel">Days off in a row</span><input type="number" min="1" max="30" step="1" data-off value="${p.offDays}"></div><div><span class="minilabel">Pattern starts on</span><input type="date" data-blockanchor value="${p.blockAnchor}"></div></div><small>Repeats every ${p.onDays + p.offDays} days. Pick the date of your first working day.</small>${restrictionBlock(p)}</div>`;
+    body = renderBlockEditor(p);
   }
 
   let strip = '';
