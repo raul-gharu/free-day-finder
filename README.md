@@ -23,6 +23,9 @@ https://REPLACE_WITH_YOUR_USERNAME.github.io/free-day-finder/
   several weeks, and a repeating "so many days on, so many off" pattern.
 - **One-tap presets** for common weekly and rotating rotas, plus quick-fill
   buttons (4-on/4-off, 7-on/7-off, 5-on/2-off) inside the repeating pattern.
+- **Multi-block cycles** — the repeating pattern starts as a single "days on /
+  days off" block, but you can add more blocks to describe a longer cycle whose
+  runs change from block to block (e.g. a six-week rota).
 - **Calendar view** — see every "everyone free" day at a glance.
 - **Date-range list** — pick a window and export shared free dates as CSV.
 - **Light & dark themes** with system preference detection.

@@ -32,8 +32,9 @@ export function defaultPerson(name, colourIndex = 0) {
       [false, false, false, true, true, true, false],
     ],
     rotAnchor: mondayOf(new Date()),
-    onDays: 4,
-    offDays: 4,
+    // Repeating block cycle: one or more "on / off" blocks played in order,
+    // then repeated. One block is the common case (4 on / 4 off here).
+    blocks: [{ on: 4, off: 4 }],
     blockAnchor: isoToday(),
     // Optional "never off on these two days together" restriction for block
     // mode. Off by default; restrictDays holds two JS weekday indices
@@ -65,6 +66,7 @@ export function migratePerson(p) {
       mode: 'block',
       onDays,
       offDays,
+      blocks: [{ on: onDays, off: offDays }],
       blockAnchor: iso(firstOff),
       restrictOff: restrictDays.length >= 2,
       restrictDays: restrictDays.length >= 2 ? restrictDays : [3, 4],
